@@ -133,6 +133,71 @@ interface CreateProductResponse {
   };
 }
 
+interface ProductUpdateResponse {
+  productUpdate: {
+    product: { id: string } | null;
+    userErrors: { field: string[]; message: string }[];
+  };
+}
+
+interface VariantsQueryResponse {
+  product: {
+    variants: { nodes: { id: string }[] };
+  };
+}
+
+interface VariantsBulkUpdateResponse {
+  productVariantsBulkUpdate: {
+    productVariants: { id: string; price: string }[];
+    userErrors: { field: string[]; message: string }[];
+  };
+}
+
+/** Sets a product's marketing copy and price (on its default variant). */
+export async function updateProductPriceAndDescription(productId: string, price: string, descriptionHtml: string) {
+  const updateMutation = /* GraphQL */ `
+    mutation UpdateProduct($input: ProductInput!) {
+      productUpdate(input: $input) {
+        product { id }
+        userErrors { field message }
+      }
+    }
+  `;
+  const updateData = await shopifyGraphQL<ProductUpdateResponse>(updateMutation, {
+    input: { id: productId, descriptionHtml },
+  });
+  if (updateData.productUpdate.userErrors.length) {
+    throw new Error(`productUpdate error: ${JSON.stringify(updateData.productUpdate.userErrors)}`);
+  }
+
+  const variantsQuery = /* GraphQL */ `
+    query Variants($id: ID!) {
+      product(id: $id) {
+        variants(first: 1) { nodes { id } }
+      }
+    }
+  `;
+  const variantsData = await shopifyGraphQL<VariantsQueryResponse>(variantsQuery, { id: productId });
+  const variantId = variantsData.product.variants.nodes[0]?.id;
+  if (!variantId) throw new Error("No default variant found");
+
+  const priceMutation = /* GraphQL */ `
+    mutation SetPrice($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
+      productVariantsBulkUpdate(productId: $productId, variants: $variants) {
+        productVariants { id price }
+        userErrors { field message }
+      }
+    }
+  `;
+  const priceData = await shopifyGraphQL<VariantsBulkUpdateResponse>(priceMutation, {
+    productId,
+    variants: [{ id: variantId, price }],
+  });
+  if (priceData.productVariantsBulkUpdate.userErrors.length) {
+    throw new Error(`productVariantsBulkUpdate error: ${JSON.stringify(priceData.productVariantsBulkUpdate.userErrors)}`);
+  }
+}
+
 export async function createProduct(title: string, descriptionHtml: string): Promise<{ id: string; title: string }> {
   const mutation = /* GraphQL */ `
     mutation CreateProduct($input: ProductInput!) {
