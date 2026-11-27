@@ -96,7 +96,7 @@ interface CreateMediaResponse {
   };
 }
 
-async function attachMediaToProduct(productId: string, resourceUrl: string) {
+async function attachMediaToProduct(productId: string, originalSource: string, mediaContentType: "VIDEO" | "IMAGE") {
   const mutation = /* GraphQL */ `
     mutation CreateMedia($productId: ID!, $media: [CreateMediaInput!]!) {
       productCreateMedia(productId: $productId, media: $media) {
@@ -107,7 +107,7 @@ async function attachMediaToProduct(productId: string, resourceUrl: string) {
   `;
   const data = await shopifyGraphQL<CreateMediaResponse>(mutation, {
     productId,
-    media: [{ originalSource: resourceUrl, mediaContentType: "VIDEO" }],
+    media: [{ originalSource, mediaContentType }],
   });
   const { mediaUserErrors } = data.productCreateMedia;
   if (mediaUserErrors.length) throw new Error(`productCreateMedia error: ${JSON.stringify(mediaUserErrors)}`);
@@ -118,5 +118,35 @@ async function attachMediaToProduct(productId: string, resourceUrl: string) {
 export async function attachVideoToProduct(productId: string, videoBuffer: Buffer, filename = "product-video.mp4") {
   const target = await createStagedUpload(filename, videoBuffer.byteLength);
   await uploadFileToStagedTarget(target, videoBuffer, filename);
-  return attachMediaToProduct(productId, target.resourceUrl);
+  return attachMediaToProduct(productId, target.resourceUrl, "VIDEO");
+}
+
+/** Attaches an externally hosted image (Shopify fetches it directly, no staged upload needed). */
+export async function attachImageToProduct(productId: string, imageUrl: string) {
+  return attachMediaToProduct(productId, imageUrl, "IMAGE");
+}
+
+interface CreateProductResponse {
+  productCreate: {
+    product: { id: string; title: string } | null;
+    userErrors: { field: string[]; message: string }[];
+  };
+}
+
+export async function createProduct(title: string, descriptionHtml: string): Promise<{ id: string; title: string }> {
+  const mutation = /* GraphQL */ `
+    mutation CreateProduct($input: ProductInput!) {
+      productCreate(input: $input) {
+        product { id title }
+        userErrors { field message }
+      }
+    }
+  `;
+  const data = await shopifyGraphQL<CreateProductResponse>(mutation, {
+    input: { title, descriptionHtml, status: "ACTIVE" },
+  });
+  const { product, userErrors } = data.productCreate;
+  if (userErrors.length) throw new Error(`productCreate error: ${JSON.stringify(userErrors)}`);
+  if (!product) throw new Error("productCreate returned no product");
+  return product;
 }
