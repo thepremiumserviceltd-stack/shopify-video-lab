@@ -1,4 +1,5 @@
 import "dotenv/config";
+import "./proxySetup.js";
 import { listProductsNeedingVideo } from "./shopify/products.js";
 import { generateProductVideo } from "./pipeline/generateProductVideo.js";
 
