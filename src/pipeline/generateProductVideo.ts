@@ -1,6 +1,6 @@
 import { writeFile, mkdir } from "node:fs/promises";
 import { ShopifyProduct, attachVideoToProduct } from "../shopify/products.js";
-import { startImageToVideo, waitForVideo, downloadVideo } from "../video/runway.js";
+import { startImageToVideo, waitForVideo, downloadVideo } from "../video/fal.js";
 
 const DEFAULT_PROMPT =
   "smooth slow turntable shot of the product, studio lighting, clean background, subtle camera push-in";
@@ -24,8 +24,8 @@ export async function generateProductVideo(
   }
 
   const prompt = `${DEFAULT_PROMPT}. Product: ${product.title}.`;
-  const taskId = await startImageToVideo(product.featuredImageUrl, prompt);
-  const videoUrl = await waitForVideo(taskId);
+  const job = await startImageToVideo(product.featuredImageUrl, prompt);
+  const videoUrl = await waitForVideo(job);
   const videoBuffer = await downloadVideo(videoUrl);
 
   await mkdir(outDir, { recursive: true });

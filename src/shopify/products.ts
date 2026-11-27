@@ -83,7 +83,7 @@ async function uploadFileToStagedTarget(
 ) {
   const form = new FormData();
   for (const p of target.parameters) form.append(p.name, p.value);
-  form.append("file", new Blob([fileBuffer]), filename);
+  form.append("file", new Blob([new Uint8Array(fileBuffer)]), filename);
 
   const res = await fetch(target.url, { method: "POST", body: form });
   if (!res.ok) throw new Error(`Staged upload failed ${res.status}: ${await res.text()}`);
